@@ -46,10 +46,8 @@ After deploying:
 2. Add the URL as a custom connector in Claude and in ChatGPT, and ask each one to greet me.
 3. Screenshots: `claude.png` and `chatgpt.png` in this folder.
 
-## Reflection
+## Reflectio## Reflection
 
-What I learned:
-
-What was hard and how I got past it:
-
-What I will learn next:
+- What I learned: I learned the first steps of making an MCP server.
+- What was hard and how I got past it: It was not difficult, I am just new to these things. It felt like unboxing: you go step by step and get to the main thing.
+- What I will learn next: Now I will use it on my own and make my own variations. I have already learned that mistakes are good in development.
