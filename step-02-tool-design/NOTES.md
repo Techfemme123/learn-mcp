@@ -33,8 +33,6 @@ Five prompts worded as a user would say them, without naming any tool:
 
 ## Reflection
 
-What I learned:
-
-What was hard and how I got past it:
-
-What I will learn next:
+What I learned: I learned to read MCP files, and how to make a good tool and fix a bad one.
+What was hard and how I got past it: Finding my mistakes was difficult. I had to repeat things many times before asking Claude.
+What I will learn next: I will learn to deploy and practice making variables.
