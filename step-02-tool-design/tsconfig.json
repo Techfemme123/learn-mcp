@@ -8,7 +8,7 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": ["./worker-configuration.d.ts", "node"]
+    "types": ["node"]
   },
-  "include": ["worker-configuration.d.ts", "src/**/*.ts"]
+  "include": [".cloudflare/types", "src/**/*.ts"]
 }

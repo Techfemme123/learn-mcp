@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // A new server for every request, so two users can never share data.
 function createServer() {
-  const server = new McpServer({ name: "learn-mcp-step-01", version: "0.1.0" });
+  const server = new McpServer({ name: "learn-mcp-step-02", version: "0.1.0" });
 
   server.registerTool(
     "greet",
