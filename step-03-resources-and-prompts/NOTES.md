@@ -101,8 +101,16 @@ Note text is written by users, so it is **untrusted data**, wherever it shows up
 
 <!-- Sana: fill this in after testing, and add the screenshots to this folder -->
 
-- **Claude (claude.ai / Desktop):** tools: ___ | resources (attach a note): ___ | prompt (`summarize_notes`): ___
-- **ChatGPT:** tools: ___ | resources: ___ | prompt: ___
+- **Claude (claude.ai web):** all three work.
+  - **Tool:** "Save a note: call Ali tomorrow about the Karachi order. Tag it client." → Claude called `create_note` on the step 03 server. It noticed step 02 has a tool with the same name, so only one notes connector should be on at a time (tool name collision).
+  - **Resource:** Claude listed resources, found `note://40b13c07-…`, and asked to read it. **claude.ai asked me to approve ("Allow once") before it read the resource**, so the user still controls resources. It read the note through `resources/read`, not the `get_note` tool.
+  - **Prompt:** not in the first `/` list, but typing `/sum` found it. A form asked for the optional **Tag** (the hint listed my 4 tags). With `client`, Claude ran `list_notes` (tag client) and `get_note`, then wrote a summary and action items. claude.ai attached the prompt's message to the chat as a file (`summarize_notes_text`).
+  - Screenshots: `claude-tool.png`, `claude-resource-permission.png`, `claude-resource.png`, `claude-prompt-inputs.png`, `claude-prompt.png`
+- **ChatGPT:** tools work; prompts are not shown; resources unconfirmed.
+  - **Tool:** my first "List my notes" returned 4 Acme/Bilal notes: those are **step 02's** notes, so ChatGPT called step 02's `list_notes` (same tool name on two connectors). It still said "Tool executed successfully", so a success message doesn't prove the right server answered. When I named the connector ("Use the Step 03 MCP connector and list my notes") it returned the 2 step 03 notes. (`chatgpt-wrong-server.png`, `chatgpt-tool.png`)
+  - **Resource:** ChatGPT said "Resource read successfully" and showed the Ali note. But its answer had no "Created" date, which my `resources/read` text includes and `get_note` doesn't, so it may have used the `get_note` tool and only called it a resource. I couldn't confirm which call it made. (`chatgpt-resource.png`)
+  - **Prompt:** not shown. Typing `/` only picks the connector (`/Step 03 MCP`); there is no list of server prompts and no Tag form. When I typed "Summarize my notes" as a normal message, the model did the job with `list_notes` and `get_note`, so the tools still give ChatGPT a path to the same data. (`chatgpt-slash-menu.png`, `chatgpt-prompt-typed.png`)
+- **What this shows:** the same server behaves differently in each client. Claude shows all three primitives; ChatGPT relies on tools. Keeping tools for the same data keeps the server useful everywhere.
 - **MCP Inspector:** ___
 
 ## Practice
