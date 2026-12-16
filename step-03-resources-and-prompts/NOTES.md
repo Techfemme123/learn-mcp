@@ -1,4 +1,4 @@
-https://learn-mcp-step-03.techfemme.workers.dev/mcp
+learn-mcp-step-03.techfemme.workers.dev/mcp
 
 # Step 03: Resources and Prompts
 
@@ -99,30 +99,30 @@ Note text is written by users, so it is **untrusted data**, wherever it shows up
 
 ## Test results
 
-<!-- Sana: fill this in after testing, and add the screenshots to this folder -->
+: fill this in after testing, and add the screenshots to this folder 
 
 - **Claude (claude.ai web):** all three work.
   - **Tool:** "Save a note: call Ali tomorrow about the Karachi order. Tag it client." → Claude called `create_note` on the step 03 server. It noticed step 02 has a tool with the same name, so only one notes connector should be on at a time (tool name collision).
   - **Resource:** Claude listed resources, found `note://40b13c07-…`, and asked to read it. **claude.ai asked me to approve ("Allow once") before it read the resource**, so the user still controls resources. It read the note through `resources/read`, not the `get_note` tool.
   - **Prompt:** not in the first `/` list, but typing `/sum` found it. A form asked for the optional **Tag** (the hint listed my 4 tags). With `client`, Claude ran `list_notes` (tag client) and `get_note`, then wrote a summary and action items. claude.ai attached the prompt's message to the chat as a file (`summarize_notes_text`).
-  - Screenshots: `claude-tool.png`, `claude-resource-permission.png`, `claude-resource.png`, `claude-prompt-inputs.png`, `claude-prompt.png`
+  - Screenshots: `claude-tool.png`, `claude-resource-permission.png`, `claude.png, `claude-prompt-inputs.png`, `claude-prompt.png`
 - **ChatGPT:** tools work; prompts are not shown; resources unconfirmed.
   - **Tool:** my first "List my notes" returned 4 Acme/Bilal notes: those are **step 02's** notes, so ChatGPT called step 02's `list_notes` (same tool name on two connectors). It still said "Tool executed successfully", so a success message doesn't prove the right server answered. When I named the connector ("Use the Step 03 MCP connector and list my notes") it returned the 2 step 03 notes. (`chatgpt-wrong-server.png`, `chatgpt-tool.png`)
-  - **Resource:** ChatGPT said "Resource read successfully" and showed the Ali note. But its answer had no "Created" date, which my `resources/read` text includes and `get_note` doesn't, so it may have used the `get_note` tool and only called it a resource. I couldn't confirm which call it made. (`chatgpt-resource.png`)
-  - **Prompt:** not shown. Typing `/` only picks the connector (`/Step 03 MCP`); there is no list of server prompts and no Tag form. When I typed "Summarize my notes" as a normal message, the model did the job with `list_notes` and `get_note`, so the tools still give ChatGPT a path to the same data. (`chatgpt-slash-menu.png`, `chatgpt-prompt-typed.png`)
+  - **Resource:** ChatGPT said "Resource read successfully" and showed the Ali note. But its answer had no "Created" date, which my `resources/read` text includes and `get_note` doesn't, so it may have used the `get_note` tool and only called it a resource. I couldn't confirm which call it made. (`chatgpt.png `S)
+  - **Prompt:** not shown. Typing `/` only picks the connector (`/Step 03 MCP`); there is no list of server prompts and no Tag form. When I typed "Summarize my notes" as a normal message, the model did the ob with `list_notes` and `get_note`, so the tools still give ChatGPT a path to the same data. (`chatgpt-slash-menu.png`, `chatgpt-prompt-typed.png`)
 - **What this shows:** the same server behaves differently in each client. Claude shows all three primitives; ChatGPT relies on tools. Keeping tools for the same data keeps the server useful everywhere.
-- **MCP Inspector:** ___
+- **- **MCP Inspector:** not used; tested in Claude and ChatGPT instead.** ___
 
-## Practice
-
-<!-- Sana: answer the 15 questions in the README without AI, then write them here, e.g. 1 B, 2 D, ... -->
+## Practice answer the 15 questions in the README without AI, then write them here, e.g. 1 B, 2 D, 
 
 Practice:
 
 ## Reflection
 
-<!-- Sana: in your own words -->
+ in your own words 
 
-What I learned:
-What was hard and how I got past it:
-What I will learn next:
+What I learned: Ilearned more about MCP servers. A tool is a function the model can call to do an action or change something, like creating or deleting a note. A resource gives data to read, and a prompt is a ready-made message the user picks from a menu.
+
+What was hard and how I got past it:Claude and ChatGPT work differently. What worked smoothly in Claude gave errors in ChatGPT, so I had to repeat my tests twice before I finally understood why.
+
+What I will learn next:What I will learn next: I will learn more about how these features work and how to troubleshoot when something goes wrong.
