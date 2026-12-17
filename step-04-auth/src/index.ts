@@ -2,6 +2,8 @@ import { McpServer, ResourceNotFoundError, ResourceTemplate } from "@modelcontex
 import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
+import { auth } from "./auth";
+import { renderPage } from "./pages";
 
 const TAGS = ["general", "client", "follow-up", "idea"] as const;
 const PREFIX = "note:";
@@ -218,5 +220,21 @@ function createServer() {
 const handler = createMcpHandler(createServer);
 
 export default {
-  fetch: handler,
+  async fetch(request, env, ctx) {
+    const { pathname } = new URL(request.url);
+
+    // Better Auth: sign-in, the OAuth endpoints (authorize, token, register, consent),
+    // the JWKS, and both discovery documents under /.well-known/. Its plugins answer
+    // /.well-known/* before its own /api/auth routing, so one handler serves them all.
+    if (pathname.startsWith("/api/auth/") || pathname.startsWith("/.well-known/")) {
+      return auth.handler(request);
+    }
+
+    // The sign-in, choose-company and consent pages.
+    const page = request.method === "GET" ? renderPage(pathname) : null;
+    if (page) return page;
+
+    // Not protected yet: step 4's next instruction requires a token on /mcp.
+    return handler(request, env, ctx);
+  },
 } satisfies ExportedHandler<Env>;
