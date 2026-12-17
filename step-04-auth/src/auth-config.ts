@@ -17,6 +17,16 @@ export const SCOPES = ["openid", "profile", "email", "offline_access"];
 /** The pages the Worker serves during sign-in (see pages.ts). */
 export const PAGES = { signIn: "/sign-in", selectCompany: "/select-company", consent: "/consent" } as const;
 
+/**
+ * The URLs a token is checked against, built from the Worker's public origin:
+ * the issuer (who signed it) and the resource (the audience it was issued for).
+ * The /mcp guard in index.ts uses the same function, so the two can't drift apart.
+ */
+export function authUrls(baseURL: string) {
+  const origin = new URL(baseURL).origin;
+  return { origin, issuer: `${origin}/api/auth`, resource: `${origin}${MCP_PATH}` };
+}
+
 type Membership = { organizationId: string; role: string };
 
 type AuthSettings = {
@@ -29,8 +39,7 @@ type AuthSettings = {
 };
 
 export function createAuth({ database, baseURL, secret }: AuthSettings) {
-  const origin = new URL(baseURL).origin;
-  const resource = `${origin}${MCP_PATH}`;
+  const { origin, resource } = authUrls(baseURL);
 
   // The companies a user belongs to, read from the organization plugin's member table.
   async function membershipsOf(userId: string): Promise<Membership[]> {

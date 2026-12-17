@@ -1,12 +1,19 @@
-import { McpServer, ResourceNotFoundError, ResourceTemplate } from "@modelcontextprotocol/server";
+import { requireMcpAuth } from "@better-auth/mcp";
+import {
+  McpServer,
+  ResourceNotFoundError,
+  ResourceTemplate,
+  type McpRequestContext,
+} from "@modelcontextprotocol/server";
 import { createMcpHandler } from "agents/mcp/server";
 import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
+import { authUrls } from "./auth-config";
 import { renderPage } from "./pages";
+import { forbidden, resolveTenant, ROLES, userKeyPrefix, type Tenant } from "./tenant";
 
 const TAGS = ["general", "client", "follow-up", "idea"] as const;
-const PREFIX = "note:";
 const LIST_LIMIT = 100; // resources/list shows up to this many notes; tools page through the rest
 
 const idSchema = z.uuid().describe("The note's ID, as returned by list_notes or create_note");
@@ -21,6 +28,14 @@ const summarySchema = z.object({
   createdAt: z.string(),
 });
 const noteSchema = summarySchema.extend({ body: z.string() });
+
+// One person in the caller's company, as list_company_members returns them.
+const memberSchema = z.object({
+  name: z.string(),
+  email: z.string(),
+  role: z.enum(ROLES),
+  joinedAt: z.coerce.string(),
+});
 
 type Summary = z.infer<typeof summarySchema>;
 type Note = z.infer<typeof noteSchema>;
@@ -37,16 +52,96 @@ function notFound(id: string) {
   };
 }
 
-// A new server for every request, so two users can never share data.
-function createServer() {
+// The caller worked out by the /mcp guard below, handed over in authInfo.extra.
+function tenantOf(ctx: McpRequestContext): Tenant {
+  const tenant = ctx.authInfo?.extra?.tenant as Tenant | undefined;
+  // Every request reaches here through the guard, so this is a bug, not a user error.
+  if (!tenant) throw new Error("createServer was called without a verified caller");
+  return tenant;
+}
+
+// A new server for every request, built for one caller, so two users can never share data.
+// Tool handlers read the caller from `tenant` (user ID, company and current role), never
+// from their arguments.
+function createServer(ctx: McpRequestContext) {
+  const tenant = tenantOf(ctx);
+  // Every note this caller can reach lives under org:<orgId>:user:<userId>:note:<noteId>.
+  // A note ID from a tool argument only ever picks a key inside this prefix.
+  const notesPrefix = `${userKeyPrefix(tenant)}note:`;
+  const noteKey = (id: string) => notesPrefix + id;
   const server = new McpServer({ name: "learn-mcp-step-04", version: "0.1.0" });
+
+  server.registerTool(
+    "get_current_user",
+    {
+      title: "Get current user",
+      description:
+        "Show who is signed in to this connection: their user ID, the company they connected for and " +
+        "their role in it (admin or member). Use when the user asks who they are signed in as, which " +
+        "company they are working in, or whether they are an admin.",
+      inputSchema: z.object({}),
+      outputSchema: z.object({ userId: z.string(), orgId: z.string(), role: z.enum(ROLES) }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async () => {
+      const { userId, orgId, role } = tenant;
+      return reply(`Signed in as user ${userId}, ${role} of company ${orgId}.`, { userId, orgId, role });
+    },
+  );
+
+  server.registerTool(
+    "list_company_members",
+    {
+      title: "List company members",
+      description:
+        "List the people in the signed-in user's company: name, email, role (admin or member) and when " +
+        "they joined, one page at a time. Admins only: for anyone else it returns a forbidden error. " +
+        "Use when an admin asks who is in their company or who the admins are.",
+      inputSchema: z.object({
+        limit: z.number().int().min(1).max(100).default(50).describe("Most members to return in this page"),
+        offset: z.number().int().min(0).max(100_000).default(0).describe("How many members to skip (nextOffset from the previous page)"),
+      }),
+      outputSchema: z.object({ members: z.array(memberSchema), nextOffset: z.number().int().optional() }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ limit, offset }) => {
+      // The role was read from D1 for this request, so a demoted admin is refused at once.
+      if (tenant.role !== "admin") {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text" as const,
+              text: "Forbidden (403): only a company admin can list its members. Your role is member; ask an admin.",
+            },
+          ],
+        };
+      }
+      // Only the caller's own company, taken from the verified token. One extra row tells us
+      // whether there is another page.
+      const { results } = await env.DB.prepare(
+        `SELECT u."name" AS name, u."email" AS email, m."role" AS role, m."createdAt" AS joinedAt
+           FROM "member" m JOIN "user" u ON u."id" = m."userId"
+          WHERE m."organizationId" = ?
+          ORDER BY m."createdAt", m."id"
+          LIMIT ? OFFSET ?`,
+      )
+        .bind(tenant.orgId, limit + 1, offset)
+        .all<z.infer<typeof memberSchema>>();
+      const members = results.slice(0, limit).map((m) => memberSchema.parse(m));
+      const nextOffset = results.length > limit ? offset + limit : undefined;
+      const lines = members.map((m) => `- ${m.name} <${m.email}> (${m.role})`);
+      const more = nextOffset !== undefined ? `\nThere are more members: call again with offset ${nextOffset}.` : "";
+      return reply(`${lines.join("\n") || "No members found."}${more}`, { members, nextOffset });
+    },
+  );
 
   server.registerTool(
     "list_notes",
     {
       title: "List notes",
       description:
-        "List saved notes: ID, title, tag and creation date, one page at a time, in no particular order. " +
+        "List the signed-in user's own saved notes: ID, title, tag and creation date, one page at a time, in no particular order. " +
         "Use when the user asks what notes exist, or to find a note's ID. Does not return note text; use get_note for that.",
       inputSchema: z.object({
         tag: tagSchema.optional().describe("Only notes with this tag. Leave out for all notes."),
@@ -57,7 +152,7 @@ function createServer() {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ tag, limit, cursor }) => {
-      const page = await env.NOTES.list<Summary>({ prefix: PREFIX, limit, cursor });
+      const page = await env.NOTES.list<Summary>({ prefix: notesPrefix, limit, cursor });
       const notes = page.keys.flatMap((key) =>
         key.metadata && (!tag || key.metadata.tag === tag) ? [key.metadata] : [],
       );
@@ -80,7 +175,7 @@ function createServer() {
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     async ({ id }) => {
-      const note = await env.NOTES.get<Note>(PREFIX + id, "json");
+      const note = await env.NOTES.get<Note>(noteKey(id), "json");
       if (!note) return notFound(id);
       return reply(`${note.title} [${note.tag}]\n\n${note.body}`, note);
     },
@@ -103,7 +198,7 @@ function createServer() {
     },
     async ({ title, body, tag }) => {
       const summary = { id: crypto.randomUUID(), title, tag, createdAt: new Date().toISOString() };
-      await env.NOTES.put(PREFIX + summary.id, JSON.stringify({ ...summary, body }), { metadata: summary });
+      await env.NOTES.put(noteKey(summary.id), JSON.stringify({ ...summary, body }), { metadata: summary });
       handler.notify.resourcesChanged(); // the resource list now has one more note
       return reply(`Saved note "${title}" (ID ${summary.id}).`, summary);
     },
@@ -121,9 +216,9 @@ function createServer() {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     async ({ id }) => {
-      const note = await env.NOTES.get<Note>(PREFIX + id, "json");
+      const note = await env.NOTES.get<Note>(noteKey(id), "json");
       if (!note) return notFound(id);
-      await env.NOTES.delete(PREFIX + id);
+      await env.NOTES.delete(noteKey(id));
       handler.notify.resourcesChanged(); // the resource list now has one fewer note
       return reply(`Deleted note "${note.title}" (ID ${id}).`, { id, title: note.title });
     },
@@ -136,7 +231,7 @@ function createServer() {
     new ResourceTemplate("note://{id}", {
       // resources/list: one entry per note, built from KV metadata (no note bodies read).
       list: async () => {
-        const page = await env.NOTES.list<Summary>({ prefix: PREFIX, limit: LIST_LIMIT });
+        const page = await env.NOTES.list<Summary>({ prefix: notesPrefix, limit: LIST_LIMIT });
         return {
           resources: page.keys.flatMap((key) =>
             key.metadata
@@ -164,7 +259,7 @@ function createServer() {
     async (uri, { id }) => {
       const noteId = Array.isArray(id) ? id[0] : id;
       const note = idSchema.safeParse(noteId).success
-        ? await env.NOTES.get<Note>(PREFIX + noteId, "json")
+        ? await env.NOTES.get<Note>(noteKey(noteId), "json")
         : null;
       if (!note) throw new ResourceNotFoundError(uri.href, `No note at ${uri.href}. List resources to see the notes.`);
       return {
@@ -219,6 +314,30 @@ function createServer() {
 // handler.notify sends list-changed notifications to clients listening on subscriptions/listen.
 const handler = createMcpHandler(createServer);
 
+const { issuer, resource } = authUrls(env.BETTER_AUTH_URL);
+
+// The guard on /mcp. requireMcpAuth checks the bearer token's signature against our own
+// signing keys (read in-process from D1, no HTTP call), its issuer, its audience (this
+// /mcp URL, so a token issued for another server is refused) and its expiry. With no token,
+// or a bad one, it answers 401 with a WWW-Authenticate header whose resource_metadata
+// points at /.well-known/oauth-protected-resource/mcp, which is how Claude and ChatGPT
+// discover where to sign in.
+const protectedMcp = requireMcpAuth(
+  auth,
+  async (request, claims) => {
+    // The token is genuine. Now: which company, and what role there today?
+    const result = await resolveTenant(claims, env.DB);
+    if (!result.ok) return forbidden(result.reason);
+
+    const token = request.headers.get("authorization")?.replace(/^(Bearer|DPoP)\s+/i, "") ?? "";
+    const scopes = typeof claims.scope === "string" ? claims.scope.split(" ") : [];
+    return handler.fetch(request, {
+      authInfo: { token, clientId: result.tenant.clientId, scopes, expiresAt: claims.exp, extra: { tenant: result.tenant } },
+    });
+  },
+  { issuer, resource },
+);
+
 export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
@@ -234,7 +353,12 @@ export default {
     const page = request.method === "GET" ? renderPage(pathname) : null;
     if (page) return page;
 
-    // Not protected yet: step 4's next instruction requires a token on /mcp.
-    return handler(request, env, ctx);
+    if (pathname === "/mcp") {
+      // A CORS preflight carries no token and reads no data, so the MCP handler answers it.
+      if (request.method === "OPTIONS") return handler(request, env, ctx);
+      // Every real MCP request needs a valid token.
+      return protectedMcp(request);
+    }
+    return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;

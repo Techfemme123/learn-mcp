@@ -1,5 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
+import { createUser, post, readRpc, tokenFor, type RpcReply } from "./helpers";
 
 type ToolResult = {
   isError?: boolean;
@@ -7,26 +8,14 @@ type ToolResult = {
   structuredContent?: { id: string; title: string; body?: string; notes?: { id: string }[] };
 };
 
-type RpcReply = { result?: any; error?: { code: number; message: string } };
+// /mcp now needs a token, so every test here calls it as one signed-in user.
+let token: string;
 
-// Send one JSON-RPC request to the Worker's /mcp endpoint, as a client would.
+// Send one JSON-RPC request to the Worker's /mcp endpoint, as a signed-in client would.
 async function rpc(method: string, params: Record<string, unknown>): Promise<RpcReply> {
-  const response = await exports.default.fetch("http://example.com/mcp", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-    },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-  });
+  const response = await post(method, params, token);
   expect(response.status).toBe(200);
-
-  // The server may answer as plain JSON or as a short SSE stream; accept both.
-  const text = await response.text();
-  const json = response.headers.get("content-type")?.includes("text/event-stream")
-    ? (text.split("\n").find((line) => line.startsWith("data:") && line.length > 6) ?? "").slice(5)
-    : text;
-  return JSON.parse(json) as RpcReply;
+  return readRpc(response);
 }
 
 // A tools/call, returning just the tool's result.
@@ -37,6 +26,7 @@ async function call(name: string, args: Record<string, unknown>): Promise<ToolRe
 describe("notes tools", () => {
   // The first request loads the Worker's modules cold, so warm up once.
   beforeAll(async () => {
+    token = await tokenFor(await createUser("Notes Test"));
     await call("list_notes", {});
   }, 30_000);
 
@@ -132,6 +122,7 @@ describe("list-changed notification", () => {
       headers: {
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
+        authorization: `Bearer ${token}`,
         "mcp-protocol-version": "2026-07-28",
         "mcp-method": "subscriptions/listen",
       },
