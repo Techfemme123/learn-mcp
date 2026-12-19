@@ -1,0 +1,7 @@
+# Copy this file to .dev.vars (git-ignored) for local development. Never commit .dev.vars.
+# .dev.vars only supplies secret bindings. The local URL (BETTER_AUTH_URL) is set by mode
+# in cloudflare.config.ts, so it doesn't belong here.
+
+# Signs Better Auth's cookies and the OAuth flow. Use at least 32 random bytes, for example:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+BETTER_AUTH_SECRET=replace-with-a-random-secret
