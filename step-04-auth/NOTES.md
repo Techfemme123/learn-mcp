@@ -13,3 +13,7 @@ Claude and ChatGPT prefer CIMD. If the server doesn't support CIMD, they fall ba
 
 1. DCR creates a new client record in D1 on every connection, which quickly fills it up. CIMD reuses the same URL, so no new record is created.
 2. The CIMD URL lives on the app's own domain (like chatgpt.com), so nobody can pretend to be that app. With DCR, anyone can register a client with any name.
+
+## Why the company comes from the token
+
+The token is issued and checked by our own auth server, so it can't be faked. The model's `orgId` argument can be wrong, and a user can trick the model into sending another company's ID. So we never trust `orgId` from the model. Each company's data stays safe.
