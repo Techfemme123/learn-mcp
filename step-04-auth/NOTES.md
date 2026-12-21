@@ -17,3 +17,11 @@ Claude and ChatGPT prefer CIMD. If the server doesn't support CIMD, they fall ba
 ## Why the company comes from the token
 
 The token is issued and checked by our own auth server, so it can't be faked. The model's `orgId` argument can be wrong, and a user can trick the model into sending another company's ID. So we never trust `orgId` from the model. Each company's data stays safe.
+
+## Why the company comes from the token
+
+The token is issued and checked by our own auth server, so it can't be faked. The model's `orgId` argument can be wrong, and a user can trick the model into sending another company's ID. So we never trust `orgId` from the model. Each company's data stays safe.
+
+## Why we check the role inside list_company_members on every call
+
+Hiding the tool from members' lists doesn't stop someone from calling it directly by its name. So the tool itself must check that the caller is an admin, and refuse members with a 403 error. We check on every call because roles can change: today's admin might be a member tomorrow.
