@@ -27,7 +27,7 @@ The token is issued and checked by our own auth server, so it can't be faked. Th
 
 Hiding the tool from members' lists doesn't stop someone from calling it directly by its name. So the tool itself must check that the caller is an admin, and refuse members with a 403 error. We check on every call because roles can change: today's admin might be a member tomorrow.
 
-## 401 vs 403 :
+
 ## 401 vs 403
 
 401 means the server does not know who you are. Sara's token expired, so she has to sign in again.
