@@ -1,6 +1,7 @@
 # Step 04 NOTES
 
-Live /mcp URL: (add after deploy)
+Live /mcp URL: https://learn-mcp-step-04.techfemme.workers.dev/mcp
+
 
 ## CIMD vs DCR
 
@@ -25,3 +26,10 @@ The token is issued and checked by our own auth server, so it can't be faked. Th
 ## Why we check the role inside list_company_members on every call
 
 Hiding the tool from members' lists doesn't stop someone from calling it directly by its name. So the tool itself must check that the caller is an admin, and refuse members with a 403 error. We check on every call because roles can change: today's admin might be a member tomorrow.
+
+## 401 vs 403 :
+## 401 vs 403
+
+401 means the server does not know who you are. Sara's token expired, so she has to sign in again.
+
+403 means the server knows who you are, but you don't have permission. For example, only admins can see the members list. Bilal was already signed in, but he could not see the members list because he was not an admin anymore. An admin has to make him an admin again.
