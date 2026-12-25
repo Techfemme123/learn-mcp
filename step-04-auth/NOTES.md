@@ -30,3 +30,17 @@ Hiding the tool from members' lists doesn't stop someone from calling it directl
 401 means the server does not know who you are. Sara's token expired, so she has to sign in again.
 
 403 means the server knows who you are, but you don't have permission. For example, only admins can see the members list. Bilal was already signed in, but he could not see the members list because he was not an admin anymore. An admin has to make him an admin again.
+
+## Why emails are not verified yet
+## Why emails are not verified yet
+
+ People can sign up with an email and password, but my server has no email sender yet. So it does not check that the email really belongs to them.
+
+Risk: Bilal could sign up with Ali's email. The admin may think the account is Ali's and give Bilal access by mistake. Later, when the real Ali tries to sign up, it will say the email is already used, so he cannot make his account.
+
+Fix later: The server can send a verification email with a link or code. Only the real Ali can open it, so the account should work only after that.
+
+## Reflection
+- What I learned: The server should not trust a user ID that comes from the user or from Claude. Same note ID but different address, so Bob cannot touch Alice's notes.
+- What was hard and how I got past it: I could not sign in. It kept rejecting me, and I got nervous that the code might be broken. I asked Claude for help, and it suggested using another email. That worked.
+- What I will learn next on my own: I still feel unsure about email verification and how a login session works inside. I will learn that next, inshaAllah.
