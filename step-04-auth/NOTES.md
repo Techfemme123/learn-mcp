@@ -31,7 +31,7 @@ Hiding the tool from members' lists doesn't stop someone from calling it directl
 
 403 means the server knows who you are, but you don't have permission. For example, only admins can see the members list. Bilal was already signed in, but he could not see the members list because he was not an admin anymore. An admin has to make him an admin again.
 
-## Why emails are not verified yet
+
 ## Why emails are not verified yet
 
  People can sign up with an email and password, but my server has no email sender yet. So it does not check that the email really belongs to them.
