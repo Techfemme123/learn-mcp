@@ -70,13 +70,3 @@ export function forbidden(reason: string): Response {
     { status: 403 },
   );
 }
-
-/**
- * The start of every storage key that belongs to one user in one company:
- * org:<orgId>:user:<userId>:. Built only from the verified Tenant, never from tool input,
- * so a caller can't name a key outside their own space. Listing by this prefix returns
- * only their keys.
- */
-export function userKeyPrefix(tenant: Tenant): string {
-  return `org:${tenant.orgId}:user:${tenant.userId}:`;
-}

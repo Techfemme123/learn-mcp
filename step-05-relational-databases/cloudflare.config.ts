@@ -12,9 +12,6 @@ export default defineConfig(({ mode }) => ({
 		compatibilityDate: "2026-12-15",
 		entrypoint: "src/index.ts",
 		env: {
-			// Still step 04's KV namespace (learn-mcp-step-04-notes): step 05 replaces the notes tools
-			// with sales data on Neon, and this binding goes with them.
-			NOTES: bindings.kv({ id: "fc18b7e4bab547a68bc1e7fe2fcaaed5" }),
 			// Step 05's own D1 database (learn-mcp-step-05-auth), used only for Better Auth's data:
 			// users, sessions, OAuth clients and tokens, signing keys, companies and members.
 			DB: bindings.d1({ id: "df8b4f2e-535b-499d-b4a4-7ca5ce6bce85" }),
@@ -25,6 +22,9 @@ export default defineConfig(({ mode }) => ({
 			BETTER_AUTH_URL: bindings.text(mode === "development" || mode === "test" ? LOCAL_URL : DEPLOYED_URL),
 			// Signs cookies and the OAuth flow. Set with cf workers secrets update, and in .dev.vars locally.
 			BETTER_AUTH_SECRET: bindings.secret(),
+			// The Neon connection string (pooled host) for the business database. It contains a
+			// password, so it is a secret too, and in .dev.vars locally.
+			DATABASE_URL: bindings.secret(),
 		},
 	},
 }));

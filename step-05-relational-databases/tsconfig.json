@@ -7,8 +7,9 @@
     "isolatedModules": true,
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": [".cloudflare/types", "src/**/*.ts"]
+  "include": [".cloudflare/types", "src/**/*.ts", "scripts/migrate.ts", "test/neon/**/*.ts"]
 }
