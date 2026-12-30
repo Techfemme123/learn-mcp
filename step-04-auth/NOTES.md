@@ -1,7 +1,12 @@
 # Step 04 NOTES
 
+# Step 04 NOTES
+
 Live /mcp URL: https://learn-mcp-step-04.techfemme.workers.dev/mcp
 
+Defence video: https://youtu.be/jpBcCPVU13Y
+
+## CIMD vs DCR
 
 ## CIMD vs DCR
 
