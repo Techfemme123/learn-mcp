@@ -8,7 +8,6 @@ Defence video: https://youtu.be/jpBcCPVU13Y
 
 ## CIMD vs DCR
 
-## CIMD vs DCR
 
 - **CIMD:** the client ID is just a URL to the client's public metadata document. The server fetches that URL to verify it, so no registration is needed.
 - **DCR:** the client has to register on the server to get a new client ID.
