@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { withReadOnlyDb } from "../src/db";
 import { TEST_PREFIX } from "./test-prefix";
 
@@ -18,3 +18,31 @@ it("can't change data", async () => {
     code: "25006", // Postgres: can't write in a read-only transaction
   });
 }, 30_000);
+
+describe("the connection log", () => {
+  // The socket reports a close a moment after withReadOnlyDb returns.
+  const waitForClose = () => new Promise((resolve) => setTimeout(resolve, 1500));
+  const watchLog = () => vi.spyOn(console, "error").mockImplementation(() => {});
+  afterEach(() => vi.restoreAllMocks());
+
+  it("stays quiet when a query ends normally", async () => {
+    const log = watchLog();
+    await withReadOnlyDb((db) => db.query("SELECT 1"));
+    await waitForClose();
+    expect(log).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it("reports a connection that drops during a query, once", async () => {
+    const log = watchLog();
+    const dropped = withReadOnlyDb(async (db) => {
+      const { pid } = (await db.query("SELECT pg_backend_pid() AS pid")).rows[0];
+      // Start a slow query, then have a second connection end this one while it runs.
+      const slow = db.query("SELECT pg_sleep(4)");
+      const end = withReadOnlyDb((other) => other.query("SELECT pg_terminate_backend($1)", [pid]));
+      await Promise.all([slow, end]);
+    });
+    await expect(dropped).rejects.toMatchObject({ code: "57P01" }); // Postgres: ended by an administrator
+    await waitForClose();
+    expect(log.mock.calls).toEqual([["Postgres connection lost:", expect.any(String)]]);
+  }, 30_000);
+});

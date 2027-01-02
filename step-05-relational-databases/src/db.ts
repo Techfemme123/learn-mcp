@@ -24,7 +24,16 @@ export async function withReadOnlyDb<T>(fn: (db: Client) => Promise<T>): Promise
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
   });
   // Without a listener, a dropped connection is an unhandled error that crashes the request.
-  client.on("error", (error) => console.error("Postgres connection lost:", errorCode(error)));
+  // The Workers socket also reports our own normal close as an error, so ignore those.
+  let closing = false;
+  let reported = false;
+  const reportLost = (error: unknown) => {
+    if (!reported) console.error("Postgres connection lost:", errorCode(error));
+    reported = true;
+  };
+  client.on("error", (error) => {
+    if (!closing) reportLost(error);
+  });
 
   try {
     try {
@@ -40,7 +49,12 @@ export async function withReadOnlyDb<T>(fn: (db: Client) => Promise<T>): Promise
     const result = await fn(client);
     await client.query("COMMIT");
     return result;
+  } catch (error) {
+    // When the server ends the connection, the query fails first, before the event above.
+    if (errorCode(error).startsWith("57P")) reportLost(error);
+    throw error;
   } finally {
+    closing = true;
     // Close after the response is sent. If fn failed, closing also rolls the transaction back.
     waitUntil(client.end().catch((error) => console.error("Postgres close failed:", errorCode(error))));
   }
