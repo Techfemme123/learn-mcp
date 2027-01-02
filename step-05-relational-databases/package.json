@@ -12,7 +12,9 @@
     "db:migrate:local": "cf d1 migrations apply df8b4f2e-535b-499d-b4a4-7ca5ce6bce85 --local --dir migrations",
     "db:migrate:remote": "cf d1 migrations apply df8b4f2e-535b-499d-b4a4-7ca5ce6bce85 --dir migrations",
     "neon:migrate:dev": "node scripts/migrate.ts .env.dev",
-    "neon:migrate:step-05": "node scripts/migrate.ts .env.step-05"
+    "neon:migrate:step-05": "node scripts/migrate.ts .env.step-05",
+    "neon:seed:dev": "node scripts/seed-company.ts .env.dev",
+    "neon:seed:step-05": "node scripts/seed-company.ts .env.step-05"
   },
   "overrides": {
     "better-call": "1.4.6"
