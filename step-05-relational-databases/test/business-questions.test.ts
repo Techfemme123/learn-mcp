@@ -261,6 +261,7 @@ describe(TOOL, () => {
     it.each([
       ["describe_schema", {}],
       [TOOL, { question: "monthly_revenue" }],
+      ["compare_designs", { question: "revenue_by_city" }],
     ])("%s gives a safe message, and logs only the error's code", async (name, args) => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       const raw = Object.assign(new Error("password failed for user owner at private-host"), { code: "XX000" });

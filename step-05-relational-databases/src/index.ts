@@ -5,6 +5,7 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
 import { authUrls } from "./auth-config";
+import { compareDesigns, compareInput, compareOutput, comparisonText } from "./compare-designs";
 import { errorCode, withReadOnlyDb } from "./db";
 import { renderPage } from "./pages";
 import {
@@ -168,6 +169,28 @@ function createServer(ctx: McpRequestContext) {
         return reply(answerText(answer), answer);
       });
     },
+  );
+
+  server.registerTool(
+    "compare_designs",
+    {
+      title: "Compare the spreadsheet with the tables",
+      description:
+        "Answer one question twice, from the old flat sales spreadsheet and from the clean tables, and show where they " +
+        "differ and what problems the spreadsheet causes. Use when the user asks why the data was moved out of a " +
+        "spreadsheet, why the spreadsheet and the tables disagree, or why a customer had two different cities. The " +
+        "spreadsheet is shared, made-up sample data, not the company's own. For ordinary sales questions use " +
+        "answer_business_question instead.",
+      inputSchema: compareInput,
+      outputSchema: compareOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    ({ question }) =>
+      salesTool("compare_designs", async () => {
+        // The company comes from the verified token, never from the input.
+        const comparison = await withReadOnlyDb((db) => compareDesigns(db, tenant.orgId, question));
+        return reply(comparisonText(comparison), comparison);
+      }),
   );
 
   return server;
