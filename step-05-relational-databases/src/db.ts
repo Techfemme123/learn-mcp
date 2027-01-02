@@ -7,7 +7,7 @@ const CONNECT_TIMEOUT_MS = 10_000; // Neon may need a moment to wake a sleeping 
 const STATEMENT_TIMEOUT = "5s"; // a query slower than this is a bug, not something to wait for
 
 // Postgres errors can name the host or the user, so logs only ever get the short code.
-function errorCode(error: unknown): string {
+export function errorCode(error: unknown): string {
   return (error as { code?: string } | null)?.code ?? "unknown";
 }
 

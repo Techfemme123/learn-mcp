@@ -5,7 +5,17 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { auth } from "./auth";
 import { authUrls } from "./auth-config";
+import { errorCode, withReadOnlyDb } from "./db";
 import { renderPage } from "./pages";
+import {
+  answerQuestion,
+  answerText,
+  inputProblem,
+  questionInput,
+  questionList,
+  questionOutput,
+} from "./sales-questions";
+import { readSalesSchema, salesSchemaOutput, salesSchemaText } from "./sales-schema";
 import { forbidden, resolveTenant, ROLES, type Tenant } from "./tenant";
 
 // One person in the caller's company, as list_company_members returns them.
@@ -18,6 +28,21 @@ const memberSchema = z.object({
 
 function reply<T extends Record<string, unknown>>(text: string, structuredContent: T) {
   return { content: [{ type: "text" as const, text }], structuredContent };
+}
+
+function toolError(text: string) {
+  return { isError: true, content: [{ type: "text" as const, text }] };
+}
+
+// Runs a sales tool, and turns any database failure into a safe message.
+async function salesTool<T>(name: string, run: () => Promise<T>) {
+  try {
+    return await run();
+  } catch (error) {
+    // A raw Postgres error can name the host or the user, so only its short code is logged.
+    console.error(`${name} failed:`, errorCode(error));
+    return toolError("The sales database can't answer right now. Try again in a moment.");
+  }
 }
 
 // The caller worked out by the /mcp guard below, handed over in authInfo.extra.
@@ -97,6 +122,51 @@ function createServer(ctx: McpRequestContext) {
       const lines = members.map((m) => `- ${m.name} <${m.email}> (${m.role})`);
       const more = nextOffset !== undefined ? `\nThere are more members: call again with offset ${nextOffset}.` : "";
       return reply(`${lines.join("\n") || "No members found."}${more}`, { members, nextOffset });
+    },
+  );
+
+  server.registerTool(
+    "describe_schema",
+    {
+      title: "Describe the sales tables",
+      description:
+        "Show how the sales database is designed: its five tables (customers, categories, products, orders, " +
+        "order_items) with their columns, types, primary keys, foreign keys and rules. Use when the user asks " +
+        "how the sales data is organized, how the tables are linked, or why the design looks this way. " +
+        "It returns the design only, never any sales, customers or totals.",
+      inputSchema: z.object({}),
+      outputSchema: salesSchemaOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    () =>
+      salesTool("describe_schema", async () => {
+        const schema = await withReadOnlyDb(readSalesSchema);
+        if (!schema) return toolError("The sales tables aren't set up in this database yet. Its migrations need to run first.");
+        return reply(salesSchemaText(schema), schema);
+      }),
+  );
+
+  server.registerTool(
+    "answer_business_question",
+    {
+      title: "Answer a sales question",
+      description:
+        "Answer one of ten fixed questions about the signed-in user's own company's sales. Use when the user asks " +
+        "about revenue, products, customers, orders or prices. Pick the closest question and give only the inputs " +
+        "listed for it. Without dates it covers all sales. Amounts are in Pakistani rupees, at the price on the " +
+        `day of the sale. If none of the ten fits, say so rather than guess.\n${questionList}`,
+      inputSchema: questionInput,
+      outputSchema: questionOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (input) => {
+      const problem = inputProblem(input);
+      if (problem) return toolError(problem);
+      return salesTool("answer_business_question", async () => {
+        // The company comes from the verified token, never from the input.
+        const answer = await withReadOnlyDb((db) => answerQuestion(db, tenant.orgId, input));
+        return reply(answerText(answer), answer);
+      });
     },
   );
 
